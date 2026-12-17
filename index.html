@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Otopark Durumu</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  /*
+    Renkler sahadan: beton zemin, asfalt, yol cizgisi sarisi,
+    otopark tabelasi mavisi, maketteki kirmizi LED.
+  */
+  :root {
+    --beton: #D6DADD;
+    --asfalt: #3B4045;
+    --asfalt-koyu: #30353A;
+    --cizgi: #F2C230;
+    --tabela: #1F5FBF;
+    --led: #E5383B;
+    --bos: #2E9E5B;
+    --yazi: #1D2226;
+    --soluk: #5C656D;
+    --kart: #F4F6F7;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--beton);
+    color: var(--yazi);
+    font: 16px/1.5 "Barlow", system-ui, sans-serif;
+  }
+  .sayfa { max-width: 1040px; margin: 0 auto; padding: 28px 20px 48px; }
+
+  /* ---------- Baslik: otopark tabelasi ---------- */
+  header { display: flex; align-items: center; gap: 18px; margin-bottom: 24px; }
+  .tabela {
+    width: 64px; height: 64px; flex: none;
+    background: var(--tabela); color: #fff;
+    border: 3px solid #fff; border-radius: 8px;
+    box-shadow: 0 0 0 2px var(--tabela);
+    display: grid; place-items: center;
+    font: 700 44px/1 "Barlow Condensed", sans-serif;
+  }
+  header h1 { margin: 0; font: 700 34px/1.05 "Barlow Condensed", sans-serif; }
+  #ozet { margin: 2px 0 0; color: var(--soluk); font-weight: 500; }
+
+  .uyari {
+    display: none; margin-bottom: 18px; padding: 10px 14px;
+    border-left: 4px solid var(--cizgi); background: var(--kart); border-radius: 4px;
+  }
+  .uyari.goster { display: block; }
+  .uyari.hata { border-left-color: var(--led); }
+
+  /* ---------- Duzen ---------- */
+  .izgara { display: grid; grid-template-columns: 1fr 300px; gap: 20px; align-items: start; }
+  @media (max-width: 820px) { .izgara { grid-template-columns: 1fr; } }
+
+  /* ---------- Otopark (ustten gorunus) ---------- */
+  .otopark {
+    background: var(--asfalt);
+    border-radius: 10px;
+    padding: 22px 22px 0;
+    overflow: hidden;
+  }
+  .yerler { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .yer {
+    position: relative;
+    height: 230px;
+    border-left: 4px solid var(--cizgi);
+    border-top: 4px solid var(--cizgi);
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+    padding-bottom: 14px;
+    color: #fff;
+  }
+  .yer:last-child { border-right: 4px solid var(--cizgi); }
+  .yer-no {
+    position: absolute; top: 10px; left: 12px;
+    font: 700 22px/1 "Barlow Condensed", sans-serif; color: var(--cizgi);
+  }
+  .yer-led {
+    position: absolute; top: 12px; right: 12px;
+    width: 14px; height: 14px; border-radius: 50%;
+    background: #5a2224; box-shadow: inset 0 0 0 2px #00000040;
+  }
+  .yer-led.yanik { background: var(--led); box-shadow: 0 0 10px 3px #e5383b99; }
+  .araba { width: 74px; height: 128px; margin-bottom: 10px; display: none; }
+  .yer.dolu .araba { display: block; }
+  .yer-etiket { font: 700 26px/1 "Barlow Condensed", sans-serif; letter-spacing: .02em; }
+  .yer.bos .yer-etiket { color: #7fe0a6; }
+  .yer.bilinmiyor .yer-etiket { color: #c6ccd1; }
+  .yer-alt { font-size: 13px; color: #c6ccd1; margin-top: 4px; min-height: 20px; text-align: center; }
+  .yer.hata {
+    background: repeating-linear-gradient(135deg, transparent 0 14px, #ffffff0d 14px 28px);
+  }
+  .yer.hata .yer-alt { color: #ffb4b5; }
+
+  /* ---------- Giris yolu ve bariyer ---------- */
+  .yol {
+    position: relative;
+    height: 120px;
+    margin: 0 -22px;
+    overflow: hidden;   /* acilan kol otopark alaninin ustune tasmasin */
+    background: var(--asfalt-koyu);
+    border-top: 2px dashed #ffffff40;
+  }
+  .yol-ok {
+    position: absolute; right: 18px; top: 14px;
+    color: #ffffff55; font: 700 22px/1 "Barlow Condensed", sans-serif; letter-spacing: .08em;
+  }
+  .bariyer-direk {
+    position: absolute; left: 34px; top: 42px;
+    width: 22px; height: 36px; border-radius: 4px; background: #c8ced3;
+  }
+  .bariyer-kol {
+    position: absolute; left: 44px; top: 54px;
+    width: min(300px, calc(100% - 70px)); height: 12px; border-radius: 6px;
+    background: repeating-linear-gradient(90deg, #fff 0 28px, var(--led) 28px 56px);
+    transform-origin: 6px 6px;
+    transition: transform .8s ease;
+  }
+  .bariyer-kol.acik { transform: rotate(-75deg); }
+  @media (prefers-reduced-motion: reduce) { .bariyer-kol { transition: none; } }
+  .giris-yazi {
+    position: absolute; right: 18px; bottom: 12px;
+    color: #c6ccd1; font-size: 13px; text-align: right;
+  }
+
+  /* ---------- Yan panel ---------- */
+  .panel { background: var(--kart); border-radius: 10px; padding: 18px 18px 8px; }
+  .izin {
+    border-radius: 8px; padding: 14px; margin-bottom: 14px; color: #fff;
+    background: var(--soluk);
+  }
+  .izin.var { background: var(--bos); }
+  .izin.yok { background: var(--led); }
+  .izin b { display: block; font: 700 26px/1.1 "Barlow Condensed", sans-serif; }
+  .izin span { font-size: 14px; }
+  dl { margin: 0; }
+  .satir { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid #d5dade; }
+  dt { color: var(--soluk); }
+  dd { margin: 0; font-weight: 600; text-align: right; }
+  .not { font-size: 12px; color: var(--soluk); margin: 10px 0 8px; }
+</style>
+</head>
+<body>
+<div class="sayfa">
+  <header>
+    <div class="tabela" aria-hidden="true">P</div>
+    <div>
+      <h1>Otopark durumu</h1>
+      <p id="ozet">Bağlanıyor…</p>
+    </div>
+  </header>
+
+  <div id="uyari" class="uyari" role="status"></div>
+
+  <div class="izgara">
+    <section class="otopark" aria-label="Park yerleri">
+      <div class="yerler" id="yerler"></div>
+      <div class="yol">
+        <div class="yol-ok" aria-hidden="true">↑ GİRİŞ</div>
+        <div class="bariyer-direk"></div>
+        <div class="bariyer-kol" id="bariyerKol"></div>
+        <div class="giris-yazi" id="girisYazi"></div>
+      </div>
+    </section>
+
+    <aside class="panel">
+      <div class="izin" id="izin"><b>—</b><span>Veri bekleniyor</span></div>
+      <dl>
+        <div class="satir"><dt>Boş yer</dt><dd id="bosYer">—</dd></div>
+        <div class="satir"><dt>Bariyer</dt><dd id="bariyer">—</dd></div>
+        <div class="satir"><dt>Kapanma</dt><dd id="kapanma">—</dd></div>
+        <div class="satir"><dt>Son veri</dt><dd id="sonVeri">—</dd></div>
+      </dl>
+      <p class="not">Bariyer konumu, ESP32'nin servoya verdiği komuttur; servonun gerçek konumu ölçülmez.</p>
+    </aside>
+  </div>
+</div>
+
+<script>
+  // ================= AYAR =================
+  // Firebase konsolu > Realtime Database sayfasinin ustundeki adres (sonunda / olmadan).
+  // Bos birakilirsa sayfa ornek verilerle "demo" modunda calisir.
+  // Adresi sayfa linkine de ekleyebilirsiniz: index.html?db=https://...firebasedatabase.app
+  const FIREBASE_URL = "https://otopark-maketi-default-rtdb.europe-west1.firebasedatabase.app";
+  const VERI_YOLU = "/otopark";
+  const CEVRIMDISI_SN = 10;   // bu kadar saniye yeni veri gelmezse uyar
+  // ========================================
+
+  const veritabani = new URLSearchParams(location.search).get("db") || FIREBASE_URL;
+
+  const arabaSvg = `
+    <svg class="araba" viewBox="0 0 74 128" aria-hidden="true">
+      <rect x="4" y="4" width="66" height="120" rx="16" fill="#D8DDE1"/>
+      <rect x="12" y="26" width="50" height="22" rx="5" fill="#3B4045"/>
+      <rect x="12" y="86" width="50" height="16" rx="5" fill="#3B4045"/>
+      <rect x="12" y="52" width="50" height="30" rx="4" fill="#C3C9CE"/>
+      <rect x="10" y="6" width="12" height="6" rx="3" fill="#F2C230"/>
+      <rect x="52" y="6" width="12" height="6" rx="3" fill="#F2C230"/>
+    </svg>`;
+
+  const yerlerKutu = document.getElementById("yerler");
+  for (let i = 1; i <= 3; i++) {
+    yerlerKutu.insertAdjacentHTML("beforeend", `
+      <div class="yer bilinmiyor" id="yer${i}">
+        <span class="yer-no">${i}</span>
+        <span class="yer-led" id="led${i}" title="LED"></span>
+        ${arabaSvg}
+        <span class="yer-etiket" id="etiket${i}">?</span>
+        <span class="yer-alt" id="alt${i}">bekleniyor</span>
+      </div>`);
+  }
+
+  let durum = null;
+  let sonVeriZamani = null;   // tarayicinin saatine gore, veri geldigi an
+
+  const saglikMetni = {
+    SAGLIKLI: "",
+    DOGRULANIYOR: "yeniden doğrulanıyor",
+    BEKLENIYOR: "ölçüm bekleniyor",
+    HATA: "sensör hatası — son bilinen durum"
+  };
+
+  function yerGuncelle(p) {
+    const kutu = document.getElementById("yer" + p.no);
+    if (!kutu) return;
+    const hata = p.saglik === "HATA";
+    kutu.className = "yer " + (p.durum === "DOLU" ? "dolu" : p.durum === "BOS" ? "bos" : "bilinmiyor") + (hata ? " hata" : "");
+    document.getElementById("etiket" + p.no).textContent =
+      p.durum === "DOLU" ? "DOLU" : p.durum === "BOS" ? "BOŞ" : "?";
+    let alt = saglikMetni[p.saglik] ?? "";
+    if (!alt) alt = p.mesafe == null ? "ölçüm yok" : p.mesafe.toFixed(1) + " cm";
+    document.getElementById("alt" + p.no).textContent = alt;
+    document.getElementById("led" + p.no).classList.toggle("yanik", !!p.led);
+  }
+
+  function ciz() {
+    if (!durum) return;
+    (durum.parklar || []).forEach(p => p && yerGuncelle(p));
+
+    const bos = durum.bosYer ?? 0;
+    document.getElementById("ozet").textContent =
+      bos > 0 ? `${bos} boş yer var` : "Doğrulanmış boş yer yok";
+    document.getElementById("bosYer").textContent = `${bos} / 3`;
+
+    const izin = document.getElementById("izin");
+    if (durum.girisIzni === "VAR") {
+      izin.className = "izin var";
+      izin.innerHTML = "<b>Giriş açık</b><span>Boş yer doğrulandı</span>";
+    } else {
+      izin.className = "izin yok";
+      const neden = durum.izinNedeni === "OTOPARK DOLU" ? "Otopark dolu" : "Boş yer doğrulanamadı";
+      izin.innerHTML = `<b>Giriş kapalı</b><span>${neden}</span>`;
+    }
+
+    const acik = durum.bariyer === "ACIK";
+    document.getElementById("bariyerKol").classList.toggle("acik", acik);
+    document.getElementById("bariyer").textContent =
+      (acik ? "Açık" : "Kapalı") + (durum.servoHedefAci != null ? ` (${durum.servoHedefAci}°)` : "");
+    document.getElementById("kapanma").textContent = durum.kapanmaBekleniyor
+      ? (durum.kapanmaKalanMs > 0 ? `${(durum.kapanmaKalanMs / 1000).toFixed(1)} sn kaldı` : "son ölçüm bekleniyor")
+      : "yok";
+    document.getElementById("girisYazi").textContent =
+      "Giriş sensörü: " + (durum.girisMesafe == null ? "ölçüm yok" : durum.girisMesafe.toFixed(1) + " cm");
+  }
+
+  function uyariGoster(metin, hata) {
+    const u = document.getElementById("uyari");
+    u.textContent = metin || "";
+    u.className = "uyari" + (metin ? " goster" : "") + (hata ? " hata" : "");
+  }
+
+  function sonVeriYaz() {
+    const el = document.getElementById("sonVeri");
+    if (!sonVeriZamani) { el.textContent = "—"; return; }
+    const sn = Math.round((Date.now() - sonVeriZamani) / 1000);
+    el.textContent = sn <= 1 ? "şimdi" : `${sn} sn önce`;
+    if (veritabani && sn > CEVRIMDISI_SN) {
+      uyariGoster(`ESP32'den ${sn} saniyedir yeni veri gelmedi. Kart kapalı ya da WiFi bağlantısı kopmuş olabilir; ekrandaki son bilinen durumdur.`, true);
+    } else if (veritabani) {
+      uyariGoster("");
+    }
+  }
+  setInterval(sonVeriYaz, 1000);
+
+  // Firebase canli akisi: veri degistikce sunucu "put"/"patch" olayi yollar
+  function yolaYaz(kok, yol, veri) {
+    if (yol === "/" || yol === "") return veri;
+    const parcalar = yol.split("/").filter(Boolean);
+    kok = kok ? structuredClone(kok) : {};
+    let hedef = kok;
+    parcalar.slice(0, -1).forEach(p => { hedef[p] = hedef[p] ?? {}; hedef = hedef[p]; });
+    hedef[parcalar.at(-1)] = veri;
+    return kok;
+  }
+
+  function firebaseBaglan() {
+    const kaynak = new EventSource(veritabani.replace(/\/$/, "") + VERI_YOLU + ".json");
+    const isle = (e, patch) => {
+      const { path, data } = JSON.parse(e.data);
+      if (patch) {
+        Object.entries(data || {}).forEach(([k, v]) => { durum = yolaYaz(durum, path.replace(/\/$/, "") + "/" + k, v); });
+      } else {
+        durum = yolaYaz(durum, path, data);
+      }
+      if (!durum) {
+        uyariGoster("Veritabanında henüz otopark verisi yok. ESP32 açık ve WiFi'ye bağlı mı?", true);
+        return;
+      }
+      sonVeriZamani = Date.now();
+      sonVeriYaz();
+      ciz();
+    };
+    kaynak.addEventListener("put", e => isle(e, false));
+    kaynak.addEventListener("patch", e => isle(e, true));
+    kaynak.addEventListener("cancel", () =>
+      uyariGoster("Firebase okuma izni vermedi. Veritabanı kurallarında otopark için okuma izni açık olmalı.", true));
+    kaynak.onerror = () => {
+      if (!sonVeriZamani) uyariGoster("Firebase'e bağlanılamadı. Adresi ve internet bağlantısını kontrol edin.", true);
+    };
+  }
+
+  // Adres girilmediyse ornek verilerle canlandir
+  function demoBaslat() {
+    uyariGoster("Demo modu: Firebase adresi girilmedi, gösterilen veriler örnektir.");
+    const yerler = ["DOLU", "BOS", "DOLU"];
+    let adim = 0;
+    const uret = () => {
+      adim++;
+      if (adim % 6 === 0) { const i = Math.floor(Math.random() * 3); yerler[i] = yerler[i] === "DOLU" ? "BOS" : "DOLU"; }
+      const bos = yerler.filter(d => d === "BOS").length;
+      const acik = bos > 0 && adim % 8 < 3;
+      durum = {
+        parklar: yerler.map((d, i) => ({ no: i + 1, durum: d, saglik: "SAGLIKLI", mesafe: d === "DOLU" ? 5 + i : 40 + i, led: d === "DOLU" })),
+        bosYer: bos,
+        girisIzni: bos > 0 ? "VAR" : "YOK",
+        izinNedeni: bos > 0 ? "" : "OTOPARK DOLU",
+        bariyer: acik ? "ACIK" : "KAPALI",
+        servoHedefAci: acik ? 120 : 60,
+        girisMesafe: acik ? 6.5 : 48.0,
+        kapanmaBekleniyor: false,
+        kapanmaKalanMs: 0
+      };
+      sonVeriZamani = Date.now();
+      sonVeriYaz();
+      ciz();
+    };
+    uret();
+    setInterval(uret, 1000);
+  }
+
+  if (veritabani) firebaseBaglan(); else demoBaslat();
+</script>
+</body>
+</html>
